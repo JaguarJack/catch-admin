@@ -3,6 +3,7 @@
 namespace Modules\Common\Support\Upload\Uses;
 
 use Catch\Exceptions\FailedException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,14 @@ class ChunkUpload extends Upload
      * 临时分片存储路径
      */
     protected string $tempPath = 'temp/chunks';
+
+    private ?FilesystemAdapter $chunkStorage = null;
+
+    // 未校验的分片不能通过 public/uploads 直接访问。
+    private function chunkDisk(): FilesystemAdapter
+    {
+        return $this->chunkStorage ??= Storage::build(storage_path('app/private'));
+    }
 
     /**
      * 缓存过期时间（秒）
@@ -121,7 +130,7 @@ class ChunkUpload extends Upload
         $totalChunks = (int) $this->getParam('total_chunks');
         $totalSize = (int) $this->getParam('total_size');
 
-        if (! $fileName || ! $fileHash || ! $totalChunks) {
+        if (! $fileName || ! is_string($fileHash) || ! preg_match('/\A[a-f0-9]{64}\z/i', $fileHash) || $totalChunks < 1) {
             throw new FailedException('合并参数不完整');
         }
 
@@ -209,7 +218,7 @@ class ChunkUpload extends Upload
 
         // 验证哈希格式
         $fileHash = $this->getParam('file_hash');
-        if (strlen($fileHash) !== 64) {
+        if (! is_string($fileHash) || ! preg_match('/\A[a-f0-9]{64}\z/i', $fileHash)) {
             throw new FailedException('文件哈希格式错误，应为64位SHA-256');
         }
 
@@ -280,7 +289,9 @@ class ChunkUpload extends Upload
 
         try {
             $content = file_get_contents($chunkFile->getPathname());
-            Storage::disk($this->getDisk())->put($chunkPath, $content);
+            if (! $this->chunkDisk()->put($chunkPath, $content)) {
+                throw new FailedException('写入分片失败');
+            }
 
             return $chunkPath;
         } catch (\Exception $e) {
@@ -320,7 +331,7 @@ class ChunkUpload extends Upload
     {
         for ($i = 0; $i < $totalChunks; $i++) {
             $chunkPath = "{$this->tempPath}/{$fileHash}/chunk_{$i}";
-            if (! Storage::disk($this->getDisk())->exists($chunkPath)) {
+            if (! $this->chunkDisk()->exists($chunkPath)) {
                 return false;
             }
         }
@@ -342,6 +353,7 @@ class ChunkUpload extends Upload
         try {
             // 使用流式方式合并所有分片
             $this->streamMergeChunks($fileHash, $totalChunks, $tempMergeFile);
+            $this->checkContent($tempMergeFile);
 
             // 使用Laravel的putFileAs方法进行流式上传
             // 这个方法会自动处理流式传输，避免内存问题
@@ -373,7 +385,7 @@ class ChunkUpload extends Upload
      */
     protected function streamMergeChunks(string $fileHash, int $totalChunks, string $tempFile): void
     {
-        $disk = Storage::disk($this->getDisk());
+        $disk = $this->chunkDisk();
 
         $tempHandle = fopen($tempFile, 'wb');
         if (! $tempHandle) {
@@ -517,7 +529,7 @@ class ChunkUpload extends Upload
      */
     protected function cleanup(string $fileHash): void
     {
-        $disk = Storage::disk($this->getDisk());
+        $disk = $this->chunkDisk();
 
         // 直接删除整个临时目录（包含所有分片文件）
         $disk->deleteDirectory("{$this->tempPath}/{$fileHash}");
@@ -533,7 +545,7 @@ class ChunkUpload extends Upload
      */
     public function cleanupExpiredChunks(): void
     {
-        $disk = Storage::disk($this->getDisk());
+        $disk = $this->chunkDisk();
 
         $chunkDirectories = $disk->directories($this->tempPath);
 
@@ -578,7 +590,7 @@ class ChunkUpload extends Upload
      */
     protected function getFileExtension(string $fileName): string
     {
-        return strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        return $this->normalizeExtension(pathinfo($fileName, PATHINFO_EXTENSION));
     }
 
     /**

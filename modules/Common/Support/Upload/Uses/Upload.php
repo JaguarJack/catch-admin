@@ -11,15 +11,19 @@ abstract class Upload
     /**
      * 默认允许上传的扩展名，后台「上传设置」未配置时生效
      */
-    protected const DEFAULT_EXTENSIONS = [
-        'image' => ['jpeg', 'jpg', 'gif', 'png', 'svg', 'ico', 'doc', 'psd', 'bmp', 'tiff', 'webp', 'tif', 'pjpeg'],
-        'file' => ['docx', 'pdf', 'txt', 'html', 'zip', 'tar', 'doc', 'css', 'csv', 'ppt', 'xlsx', 'xls', 'xml'],
+    public const DEFAULT_EXTENSIONS = [
+        'image' => ['jpeg', 'jpg', 'gif', 'png', 'ico', 'psd', 'bmp', 'tiff', 'webp', 'tif', 'pjpeg'],
+        'file' => ['docx', 'pdf', 'txt', 'zip', 'tar', 'doc', 'css', 'csv', 'ppt', 'xlsx', 'xls'],
     ];
 
     /**
      * 脚本类扩展名，无论后台白名单如何配置都禁止上传
      */
-    protected const DANGEROUS_EXTENSIONS = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phps'];
+    protected const DANGEROUS_EXTENSIONS = [
+        'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phps',
+        'html', 'htm', 'shtml', 'shtm', 'xhtml', 'xht', 'mhtml', 'mht', 'svg', 'svgz',
+        'xml', 'xsl', 'xslt', 'js', 'mjs',
+    ];
 
     /**
      * uploadFile object
@@ -50,11 +54,34 @@ abstract class Upload
             return $this->file;
         }
 
-        // if ($this instanceof OssUploadService) {
-        //   return $this->file->getPathname();
-        // }
+        $this->checkContent($this->file->getPathname());
 
         return true;
+    }
+
+    /**
+     * 普通上传与分片合并均在发布前检查服务端临时文件，不信任客户端声明的 MIME。
+     */
+    protected function checkContent(string $path): void
+    {
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        if (! $mime || in_array($mime, [
+            'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml',
+            'application/javascript', 'text/javascript',
+        ], true)) {
+            throw new FailedException('不支持该上传文件内容');
+        }
+    }
+
+    /**
+     * 云直传沿用相同的扩展名规则，对象名由服务端生成。
+     */
+    public function newObjectKey(string $filename): string
+    {
+        $extension = $this->normalizeExtension(pathinfo($filename, PATHINFO_EXTENSION));
+        $this->checkExtension($extension);
+
+        return $this->generateName($extension);
     }
 
     public function getUploadPath(): array
@@ -141,7 +168,7 @@ abstract class Upload
      */
     protected function isAllowedExtension(string $extension): bool
     {
-        if ($extension === '' || in_array($extension, self::DANGEROUS_EXTENSIONS, true)) {
+        if (! preg_match('/\A[a-z0-9]+\z/', $extension) || in_array($extension, self::DANGEROUS_EXTENSIONS, true)) {
             return false;
         }
 
@@ -228,7 +255,7 @@ abstract class Upload
     protected function getUploadedFileMimeType(): string
     {
         if ($this->file instanceof UploadedFile) {
-            return $this->file->getClientMimeType();
+            return (new \finfo(FILEINFO_MIME_TYPE))->file($this->file->getPathname()) ?: 'application/octet-stream';
         }
 
         $extension = $this->normalizeExtension($this->getUploadedFileExt());
@@ -242,7 +269,7 @@ abstract class Upload
     protected function getUploadedFileExt(): array|string
     {
         if ($this->file instanceof UploadedFile) {
-            return strtolower($this->file->getClientOriginalExtension());
+            return $this->normalizeExtension($this->file->getClientOriginalExtension());
         }
 
         // 直传文件

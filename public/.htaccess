@@ -1,9 +1,18 @@
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff" "expr=%{REQUEST_URI} =~ m#^/uploads/#i"
+    Header always set Content-Security-Policy "default-src 'none'; sandbox" "expr=%{REQUEST_URI} =~ m#^/uploads/#i"
+    Header always set Content-Disposition "attachment" "expr=%{REQUEST_URI} =~ m#^/uploads/#i && %{REQUEST_URI} !~ m#\.(?:jpe?g|png|gif|bmp|webp|ico|avif)$#i"
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # Never serve temporary chunks or active documents from the application origin.
+    RewriteRule ^uploads/(?:temp/chunks(?:/|$)|.*\.(?:html?|shtml?|xhtml|xht|mht(?:ml)?|svgz?|xml|xslt?|m?js|php[0-9]*|phtml|phar)(?:/|$)) - [F,NC]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

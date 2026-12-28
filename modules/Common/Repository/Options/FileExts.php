@@ -2,15 +2,15 @@
 
 namespace Modules\Common\Repository\Options;
 
+use Modules\Common\Support\Upload\Uses\Upload;
+
 class FileExts implements OptionInterface
 {
     public function get(): array
     {
         $extensions = [];
 
-        foreach (
-            ['docx', 'pdf', 'txt', 'html', 'zip', 'tar', 'doc', 'css', 'csv', 'ppt', 'xlsx', 'xls', 'xml'] as $value
-        ) {
+        foreach (Upload::DEFAULT_EXTENSIONS['file'] as $value) {
             $extensions[] = [
                 'label' => $value,
                 'value' => $value,

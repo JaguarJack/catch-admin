@@ -2,6 +2,7 @@
 
 namespace Modules\Common\Http\Controllers;
 
+use Catch\Exceptions\FailedException;
 use Illuminate\Http\Request;
 use Modules\Common\Events\UploadedEvent;
 use Modules\Common\Support\Upload\Uploader;
@@ -153,12 +154,24 @@ class UploadController
      * 第三方上传 token
      *
      * @queryParam driver string required 上传驱动名称
+     * @queryParam filename string required 待上传文件名，上传时使用响应中的 filename
      */
     public function token(Request $request): array
     {
-        $upload = new Upload();
-        $method = $request->get('driver') . 'Token';
+        $filename = $request->get('filename');
+        if (! is_string($filename) || $filename === '') {
+            throw new FailedException('请提供上传文件名');
+        }
 
-        return $upload->{$method}($request->get('filename'));
+        $key = (new Uploader())->getDriver()->newObjectKey($filename);
+        $upload = new Upload();
+        $credentials = match ($request->get('driver')) {
+            'oss' => $upload->ossToken($key),
+            'cos' => $upload->cosToken($key),
+            'qiniu' => $upload->qiniuToken($key),
+            default => throw new FailedException('不支持的上传驱动'),
+        };
+
+        return ['filename' => $key] + $credentials;
     }
 }
