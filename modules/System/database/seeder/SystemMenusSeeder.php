@@ -18,6 +18,7 @@ return new class extends Seeder
         $menus = $this->menus();
 
         ImportPermissions::import($menus);
+        UploadPermissions::register('systemAttachments', ['store' => '上传']);
         UploadPermissions::register('uploadConfig', ['show' => '读取上传配置', 'store' => '保存上传配置']);
     }
 

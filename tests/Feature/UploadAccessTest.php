@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Catch\Enums\Code;
 use Catch\Exceptions\FailedException;
+use Catch\Middleware\AuthMiddleware;
 use Catch\Facade\Admin;
 use Catch\Support\DB\Query;
 use Catch\Support\Macros\Blueprint as CatchBlueprint;
@@ -147,6 +149,73 @@ class UploadAccessTest extends TestCase
             ])->assertOk();
         self::assertSame('test-credential', DB::table('system_config')->where('key', 'upload.oss.secret_key')->value('value'));
         self::assertSame('[]', DB::table('log_operate')->value('params'));
+    }
+
+    public function test_all_upload_routes_require_attachment_write_permission_with_cached_routes(): void
+    {
+        $this->installActions('systemAttachments', '2026_12_28_100100_add_attachment_upload_permission.php');
+        $user = $this->login();
+        $gate = new PermissionGate();
+        $router = app('router');
+        $router->setCompiledRoutes($router->getRoutes()->compile());
+        $requests = [];
+        foreach (['file', 'image', 'chunk', 'merge', 'check', 'token'] as $action) {
+            $method = in_array($action, ['check', 'token'], true) ? 'GET' : 'POST';
+            $request = $this->matchRoute($method, 'upload/' . $action);
+            $requests[] = $request;
+            $middleware = $router->gatherRouteMiddleware($request->route());
+            self::assertContains(AuthMiddleware::class, $middleware);
+            self::assertSame(1, count(array_keys($middleware, PermissionGate::class, true)));
+            self::assertSame('system@systemAttachments@store', $request->route()->getAction('catch_permission'));
+            foreach ([true, false] as $allow) {
+                config(['catch.request_allowed' => $allow]);
+                $this->assertForbidden($request);
+            }
+        }
+
+        $this->grant($user, 'systemAttachments@store');
+        foreach ($requests as $request) {
+            self::assertTrue($gate->handle($request, fn () => true));
+        }
+        config(['app.env' => 'demo', 'catch.request_allowed' => true]);
+        $this->expectException(FailedException::class);
+        $gate->handle($requests[5], fn () => self::fail('Unexpected demo token'));
+    }
+
+    public function test_upload_permissions_do_not_change_other_get_routes(): void
+    {
+        $request = $this->matchRoute('GET', 'areas');
+        config(['catch.request_allowed' => true]);
+        self::assertTrue((new PermissionGate())->handle($request, fn () => true));
+        $this->login();
+        config(['catch.request_allowed' => false]);
+        $this->assertForbidden($request);
+    }
+
+    public function test_authenticated_user_without_permission_cannot_request_cloud_credentials(): void
+    {
+        $user = User::query()->create([
+            'username' => 'reader', 'email' => 'reader@example.test',
+            'password' => 'test-password', 'status' => 1,
+        ]);
+        config(['catch.request_allowed' => true]);
+        $this->withToken($user->createToken('upload-test')->plainTextToken)
+            ->getJson('/' . config('catch.route.prefix') . '/upload/token?driver=oss&filename=sample.png')
+            ->assertJsonPath('code', Code::PERMISSION_FORBIDDEN->value());
+    }
+
+    public function test_authorized_non_admin_can_check_upload_progress(): void
+    {
+        $this->installActions('systemAttachments', '2026_12_28_100100_add_attachment_upload_permission.php');
+        $user = User::query()->create([
+            'username' => 'writer', 'email' => 'writer@example.test',
+            'password' => 'test-password', 'status' => 1,
+        ]);
+        $this->grant($user, 'systemAttachments@store');
+        config(['catch.request_allowed' => false]);
+        $this->withToken($user->createToken('upload-test')->plainTextToken)
+            ->getJson('/' . config('catch.route.prefix') . '/upload/check?file_hash=' . hash('sha256', 'sample'))
+            ->assertOk()->assertJsonFragment(['status' => 'not_started']);
     }
 
     private function installActions(string $menu, string $migration): void

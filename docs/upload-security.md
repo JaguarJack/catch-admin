@@ -38,3 +38,17 @@ location ^~ /uploads/ {
 验收时用无脚本的静态样本确认旧 HTML、SVG、临时分片均不可访问，普通附件强制下载，正常图片仍可预览。云直传需在隔离桶中核对实际凭证范围和 CDN 响应头。
 
 可查阅 [Apache 响应头配置](https://httpd.apache.org/docs/2.4/mod/mod_headers.html)、[Nginx 响应头配置](https://nginx.org/en/docs/http/ngx_http_headers_module.html)、[阿里云 RAM 会话策略](https://www.alibabacloud.com/help/en/ram/user-guide/assume-a-ram-role) 和 [腾讯云 COS 临时密钥指引](https://cloud.tencent.com/document/product/436/14048)。
+
+## 权限和凭证
+
+在已启用权限模块、系统模块的环境执行项目的 System 模块迁移，刷新路由缓存。新安装时由系统菜单填充程序补齐相同操作。升级只添加缺失的操作，不自动给现有角色授权。自定义过菜单标识或移除菜单的项目，需要先确认存在对应父菜单。
+
+| 菜单操作 | 权限标识（system 模块） | 用途 |
+| --- | --- | --- |
+| 附件管理 → 上传 | systemAttachments@store | 文件、图片、分片、合并、进度查询、云直传凭证、附件登记 |
+| 上传配置 → 读取上传配置 | uploadConfig@show | 读取非敏感设置及密钥配置状态 |
+| 上传配置 → 保存上传配置 | uploadConfig@store | 保存设置或替换凭证 |
+
+使用上传组件的业务角色需要上传权限，无需上传配置权限。使用配置页面的管理员需读取权限，需要保存时再授予保存权限。全局 GET 放行不适用于上传进度、凭证签发和上传配置读取。
+
+OSS、COS 和七牛凭证只写不回显。读取接口的 configured 返回各凭证字段是否已配置。更新时省略或留空表示保留原值。历史日志和数据库内容不会因升级而重写，需按实际暴露范围检查日志访问记录并轮换可能泄露的密钥。

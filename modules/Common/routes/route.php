@@ -48,17 +48,17 @@ Route::withoutMiddleware([
 });
 
 Route::prefix('')->group(function () {
-    // 上传
-    Route::controller(UploadController::class)->group(function () {
-        Route::post('upload/file', 'file')->withoutMiddleware(PermissionGate::class);
-        Route::post('upload/image', 'image')->withoutMiddleware(PermissionGate::class);
-        // 分片上传
-        Route::post('upload/chunk', 'chunk')->withoutMiddleware(PermissionGate::class);
-        // 合并分片
-        Route::post('upload/merge', 'merge')->withoutMiddleware(PermissionGate::class);
-        // 检查上传进度
-        Route::get('upload/check', 'checkProgress')->withoutMiddleware(PermissionGate::class);
-        // get oss signature
+    // 普通上传、断点续传和云直传共用附件写入权限。
+    Route::group([
+        'controller' => UploadController::class,
+        'middleware' => PermissionGate::class,
+        'catch_permission' => 'system@systemAttachments@store',
+    ], function () {
+        Route::post('upload/file', 'file');
+        Route::post('upload/image', 'image');
+        Route::post('upload/chunk', 'chunk');
+        Route::post('upload/merge', 'merge');
+        Route::get('upload/check', 'checkProgress');
         Route::get('upload/token', 'token');
     });
     // 地区
