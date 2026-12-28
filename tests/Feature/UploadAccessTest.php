@@ -32,6 +32,10 @@ class UploadAccessTest extends TestCase
 
         // Providers may query configuration during boot: isolate before any provider registers.
         $app->afterBootstrapping(LoadConfiguration::class, function (Application $app): void {
+            // 安装命令发布配置前，测试使用包内默认值。
+            if (! $app['config']->has('catch')) {
+                $app['config']->set('catch', require $app->basePath('vendor/catchadmin/core/config/catch.php'));
+            }
             $app->make('config')->set([
                 'database.default' => 'sqlite',
                 'database.connections' => [
@@ -60,6 +64,7 @@ class UploadAccessTest extends TestCase
                 'modules/Permissions/database/migrations/2022_12_10_061840_create_user_has_roles.php',
                 'modules/Permissions/database/migrations/2022_12_10_061919_create_user_has_jobs.php',
                 'modules/Permissions/database/migrations/2022_12_10_061857_create_role_has_permissions.php',
+                'modules/Permissions/database/migrations/2023_03_01_142043_create_remove_is_inner.php',
                 'modules/System/database/migrations/2023_05_08_043214_create_system_dictionary.php',
                 'modules/System/database/migrations/2023_05_08_043740_create_system_dictionary_values.php',
                 'modules/System/database/migrations/2023_07_27_034017_create_system_config.php',
@@ -216,6 +221,19 @@ class UploadAccessTest extends TestCase
         $this->withToken($user->createToken('upload-test')->plainTextToken)
             ->getJson('/' . config('catch.route.prefix') . '/upload/check?file_hash=' . hash('sha256', 'sample'))
             ->assertOk()->assertJsonFragment(['status' => 'not_started']);
+    }
+
+    public function test_system_menu_install_registers_unique_actions_without_granting_roles(): void
+    {
+        $seeder = require base_path('modules/System/database/seeder/SystemMenusSeeder.php');
+        $seeder->run();
+        $seeder->run();
+        foreach (['systemAttachments@store', 'uploadConfig@show', 'uploadConfig@store'] as $mark) {
+            $action = DB::table('permissions')->where('permission_mark', $mark)->sole();
+            self::assertSame(3, $action->type);
+            self::assertSame(explode('@', $mark)[0], DB::table('permissions')->where('id', $action->parent_id)->value('permission_mark'));
+        }
+        self::assertSame(0, DB::table('role_has_permissions')->count());
     }
 
     private function installActions(string $menu, string $migration): void
