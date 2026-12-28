@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Seeder;
 use Modules\Common\Support\ImportPermissions;
+use Modules\System\Support\UploadPermissions;
 
 return new class extends Seeder
 {
@@ -17,6 +18,7 @@ return new class extends Seeder
         $menus = $this->menus();
 
         ImportPermissions::import($menus);
+        UploadPermissions::register('uploadConfig', ['show' => '读取上传配置', 'store' => '保存上传配置']);
     }
 
     public function menus(): array

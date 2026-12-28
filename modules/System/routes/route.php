@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Modules\Permissions\Middlewares\PermissionGate;
 use Modules\System\Http\Controllers\AsyncTaskController;
 use Modules\System\Http\Controllers\ConnectorLogController;
 use Modules\System\Http\Controllers\CronTasksController;
@@ -32,8 +33,12 @@ Route::prefix('system')->group(function () {
     Route::apiResource('dic/values', DictionaryValuesController::class);
     Route::put('dic/values/enable/{id}', [DictionaryValuesController::class, 'enable']);
     // 上传管理
-    Route::post('upload/config', [UploadConfigController::class, 'store']);
-    Route::get('upload/config/{driver?}', [UploadConfigController::class, 'show']);
+    Route::group(['middleware' => PermissionGate::class, 'sensitive' => true], function () {
+        Route::post('upload/config', [UploadConfigController::class, 'store']);
+        Route::group(['catch_permission' => 'system@uploadConfig@show'], function () {
+            Route::get('upload/config/{driver?}', [UploadConfigController::class, 'show']);
+        });
+    });
     // 附件管理
     Route::apiResource('attachments', SystemAttachmentsController::class)->only(['index', 'store', 'destroy']);
     Route::apiResource('attachment/category', SystemAttachmentCategoryController::class)->except(['show']);

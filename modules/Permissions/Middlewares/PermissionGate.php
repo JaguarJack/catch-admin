@@ -12,7 +12,9 @@ class PermissionGate
 {
     public function handle(Request $request, \Closure $next)
     {
-        if ($this->isAllowGetRequest($request)) {
+        // 显式声明的权限对所有请求方法生效。
+        $permission = $request->route()?->getAction('catch_permission');
+        if ($permission === null && $this->isAllowGetRequest($request)) {
             return $next($request);
         }
 
@@ -23,7 +25,7 @@ class PermissionGate
         /* @var User $user */
         $user = Admin::auth();
 
-        if (! $user->can()) {
+        if (! $user->can($permission)) {
             throw new PermissionForbidden();
         }
 
