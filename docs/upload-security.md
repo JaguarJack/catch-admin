@@ -7,11 +7,16 @@
 - 直传请求 upload/token 需传 driver 和 filename。每个文件单独申请，使用返回的 filename 作为对象键。禁止共享不同对象的临时凭证。已签发的旧凭证可能在过期前仍然有效。
 - 旧文件未自动删除。上线前先禁止访问历史主动内容和旧临时目录，盘点并隔离历史文件，检查其他静态域名、历史 URL 和 CDN 缓存。
 
-## 依赖发布顺序
+## 依赖升级
 
-本次拟用的最低版本是 catchadmin/core 1.3.7 和开发依赖 catchadmin/plugin 1.2.3。先发布包含修复的两个包，确认 Composer 仓库能解析到对应版本后再合并主项目的依赖约束。若实际发布版本变化，需同步修改约束。插件管理器仅用于开发环境。
+v5 要求 `laravel/framework ^13.49.0`、`laravel/mcp ^1.4.0` 和 `catchadmin/core ^1.3.7`。插件管理器 `catchadmin/plugin ^1.2.4` 仅用于开发环境，支持 Laravel Boost 所需的 Roster 1.x。生产环境请使用 `composer install --no-dev`。
 
-在构建环境更新这两个依赖及相关锁定项，核对锁文件中的版本和源码提交后重新构建。已有的 composer.lock 和 vendor 不会随源码切换自动更新。禁止将本地验证用的版本别名当作正式发布包。
+已有的 `composer.lock` 和 `vendor` 不会随源码切换自动更新。拉取 v5 后，在构建环境执行以下命令，核对锁文件中的版本和源码提交后重新构建。
+
+```sh
+composer update laravel/framework laravel/mcp laravel/boost laravel/pint catchadmin/core catchadmin/plugin --with-all-dependencies
+composer audit
+```
 
 ## 静态资源
 

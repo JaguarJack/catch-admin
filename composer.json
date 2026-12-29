@@ -21,19 +21,19 @@
     },
     "require": {
         "php": "^8.3",
-        "laravel/framework": "^13.0",
-        "laravel/mcp": "^0.9.6",
+        "laravel/framework": "^13.49.0",
+        "laravel/mcp": "^1.4.0",
         "laravel/tinker": "^3.0",
         "catchadmin/core": "^1.3.7",
         "overtrue/easy-sms": "^3.2"
     },
     "require-dev": {
-        "catchadmin/plugin": "^1.2.3",
+        "catchadmin/plugin": "^1.2.4",
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.6",
         "laravel/boost": "^2.4",
         "laravel/pail": "^1.2.5",
-        "laravel/pint": "^1.27",
+        "laravel/pint": "^1.32.2",
         "laravel/sail": "^1.41",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
@@ -81,8 +81,7 @@
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ],
         "latest": [
-            "composer update catchadmin/core",
-            "composer update catchadmin/plugin",
+            "composer update laravel/framework laravel/mcp laravel/boost laravel/pint catchadmin/core catchadmin/plugin --with-all-dependencies",
             "git pull origin v5",
             "cd web && git pull origin v5"
         ],
