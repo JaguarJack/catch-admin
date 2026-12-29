@@ -9,7 +9,7 @@
 
 ## 依赖升级
 
-v5 要求 `laravel/framework ^13.49.0`、`laravel/mcp ^1.4.0` 和 `catchadmin/core ^1.3.7`。插件管理器 `catchadmin/plugin ^1.2.4` 仅用于开发环境，支持 Laravel Boost 所需的 Roster 1.x。生产环境请使用 `composer install --no-dev`。
+v5 要求 `laravel/framework ^13.49.0`、`laravel/mcp ^1.4.0` 和 `catchadmin/core ^1.3.8`。插件管理器 `catchadmin/plugin ^1.2.4` 仅用于开发环境，支持 Laravel Boost 所需的 Roster 1.x。生产环境请使用 `composer install --no-dev`。
 
 已有的 `composer.lock` 和 `vendor` 不会随源码切换自动更新。拉取 v5 后，在构建环境执行以下命令，核对锁文件中的版本和源码提交后重新构建。
 
@@ -17,6 +17,8 @@ v5 要求 `laravel/framework ^13.49.0`、`laravel/mcp ^1.4.0` 和 `catchadmin/co
 composer update laravel/framework laravel/mcp laravel/boost laravel/pint catchadmin/core catchadmin/plugin --with-all-dependencies
 composer audit
 ```
+
+Core 1.3.8 修复了新安装时自定义端口的启动命令。升级不会重写已有的 `scripts.dev`。如果旧项目执行 `composer dev` 报 `web: command not found`，请对照 v5 的 `composer.json` 修正 `npx concurrently` 命令的引号，保留原来的 `--host` 和 `--port` 参数。
 
 ## 静态资源
 
