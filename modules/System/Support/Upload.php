@@ -41,7 +41,14 @@ class Upload
     public function cosToken(string $filename): array
     {
         $config = config('upload.cos');
-        $cos = new Cos($config['secret_id'], $config['secret_key'], $config['bucket'], $config['region'], $config['scheme'], $config['cdn']);
+        $cos = new Cos(
+            $config['secret_id'],
+            $config['secret_key'],
+            $config['bucket'],
+            $config['region'],
+            $config['scheme'] ?? 'https',
+            $config['cdn'] ?? ''
+        );
 
         $token = $this->objectToken($cos, $filename);
 

@@ -171,7 +171,8 @@ class UploadContentTest extends TestCase
             ],
             'upload.cos' => [
                 'secret_id' => 'id', 'secret_key' => 'secret', 'bucket' => 'images-123',
-                'region' => 'ap-guangzhou', 'scheme' => 'https', 'cdn' => '',
+                // 可选的 scheme 和 cdn 留空时不会写入系统配置。
+                'region' => 'ap-guangzhou',
             ],
             'upload.qiniu' => [
                 'access_key' => 'id', 'secret_key' => 'secret', 'bucket' => 'images', 'domain' => 'https://cdn.example.org',
